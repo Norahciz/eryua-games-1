@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-31",
+  "pvpServer": {
+    "httpUrl": "https://eryua-pvp-server.nnot.workers.dev",
+    "wsUrl": "wss://eryua-pvp-server.nnot.workers.dev",
+    "endpoints": {
+      "health": "/health",
+      "quickMatch": "/match",
+      "privateRoom": "/room/{code}"
+    },
+    "provider": "cloudflare-workers-sqlite-do",
+    "workerName": "eryua-pvp-server"
+  },
+  "storage": {
+    "scoresBackend": "appwrite",
+    "leaderboardUrl": "https://norahciz.github.io/eryua-games-1/leaderboard.json",
+    "gamesRepo": "https://norahciz.github.io/eryua-games-1/"
+  }
+}

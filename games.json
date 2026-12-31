@@ -13,5 +13,17 @@
     "cultivation",
     "deception"
   ],
-  "games": []
+  "games": [
+    {
+      "id": "eryua-crossover-duel",
+      "title": "دوئل کراس‌اور اریوآ",
+      "category": "power",
+      "categoryLabel": "قدرت",
+      "icon": "⚔️",
+      "desc": "مبارزه ۱۲ مفصلی با ۸ شخصیت محبوب رمان‌ها، افکت صوتی کامل و حالت آنلاین/AI",
+      "url": "https://norahciz.github.io/eryua-games-1/eryua-crossover-duel/eryua-crossover-duel.html",
+      "pvp": true,
+      "active": true
+    }
+  ]
 }
