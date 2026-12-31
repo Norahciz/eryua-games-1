@@ -22,5 +22,16 @@
       "badge": "آماده قرارگیری",
       "description": "فایل index.html بازی خودت را در پوشه games/custom-cross-novel-duel/ قرار بده و status را به live تغییر بده تا به صورت خودکار در تب مینی‌گیم اریوآ نمایش داده شود."
     }
+  ],
+  "categories": [
+    "duel",
+    "wisdom",
+    "power",
+    "luck",
+    "refinement",
+    "survival",
+    "agility",
+    "cultivation",
+    "deception"
   ]
 }
