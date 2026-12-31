@@ -1,0 +1,80 @@
+name: Publish Static Leaderboard
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export Public Top 50 Leaderboard
+        env:
+          APPWRITE_ENDPOINT: 'https://fra.cloud.appwrite.io/v1'
+          APPWRITE_PROJECT_ID: '6b353b8300243e4e4444'
+          APPWRITE_DATABASE_ID: 'eryua_db'
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          python3 - << 'PYEOF'
+          import datetime, json, os, sys, urllib.parse, urllib.request
+
+          EP = os.environ["APPWRITE_ENDPOINT"].rstrip("/")
+          PID = os.environ["APPWRITE_PROJECT_ID"].strip()
+          DB = os.environ["APPWRITE_DATABASE_ID"].strip()
+          KEY = os.environ.get("APPWRITE_API_KEY", "").strip()
+          if not KEY:
+              sys.exit("ERROR: APPWRITE_API_KEY secret is missing!")
+
+          q = [
+              {"method": "orderDesc", "attribute": "total_score"},
+              {"method": "limit", "values": [50]},
+          ]
+          qs = "&".join("queries[]=" + urllib.parse.quote(json.dumps(x, separators=(",", ":"))) for x in q)
+          req = urllib.request.Request(
+              f"{EP}/tablesdb/{DB}/tables/eryua_game_scores/rows?{qs}",
+              headers={"X-Appwrite-Project": PID, "X-Appwrite-Key": KEY, "Content-Type": "application/json"},
+          )
+          with urllib.request.urlopen(req, timeout=30) as r:
+              data = json.loads(r.read().decode("utf-8"))
+
+          raw_rows = data.get("rows") or data.get("documents") or []
+          public_rows = []
+          for d in raw_rows:
+              public_rows.append({
+                  "user_id": str(d.get("user_id") or d.get("$id") or ""),
+                  "display_name": str(d.get("display_name") or "خواننده اریوآ")[:64],
+                  "elo": int(d.get("elo") or 1000),
+                  "wins": int(d.get("wins") or 0),
+                  "losses": int(d.get("losses") or 0),
+                  "win_streak": int(d.get("win_streak") or 0),
+                  "power_best": int(d.get("power_best") or 0),
+                  "wisdom_best": int(d.get("wisdom_best") or 0),
+                  "read_chs": int(d.get("read_chs") or 0),
+                  "total_score": int(d.get("total_score") or d.get("elo") or 1000),
+                  "fav_fighter": str(d.get("fav_fighter") or "")[:48],
+                  "paths_json": str(d.get("paths_json") or ""),
+              })
+
+          out = {
+              "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "rows": public_rows,
+          }
+          with open("leaderboard.json", "w", encoding="utf-8") as f:
+              json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+          print(f"Published {len(public_rows)} leaderboard rows.")
+          PYEOF
+      - name: Commit & Push leaderboard.json
+        run: |
+          git config user.name "Eryua Leaderboard Bot"
+          git config user.email "leaderboard-bot@users.noreply.github.com"
+          git add leaderboard.json
+          git diff --cached --quiet || (git commit -m "chore: update leaderboard" && git push)
+          
