@@ -1,6 +1,10 @@
 name: Deploy Eryua PvP Server
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-pvp-server.yml'
   workflow_dispatch:
 
 jobs:
@@ -10,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build & Deploy Cloudflare Worker (Free SQLite Durable Objects)
+      - name: Build & Deploy Cloudflare Worker (PvP + D1 Backup)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '994874bb2644c9e33e607662c960af52'
@@ -32,15 +36,22 @@ jobs:
           [[migrations]]
           tag = "v1"
           new_sqlite_classes = ["EryuaLobby", "EryuaRoom"]
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "eryua-db-backup"
+          database_id = "ad02eeac-702e-4b05-85fa-d8e15bbd8f97"
           TOML
 
           cat << 'JSEOF' > src/index.js
           import { DurableObject } from "cloudflare:workers";
 
+          const OWNER_TG_ID = "6636829652";
+
           const CORS = {
             "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, X-Owner-Id, X-Backup-Token",
           };
 
           function jsonRes(obj, status = 200) {
@@ -55,6 +66,52 @@ jobs:
             let out = "";
             for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
             return out;
+          }
+
+          function isOwnerReq(request, bodyObj) {
+            const hdr = String(request.headers.get("X-Owner-Id") || "").replace(/[^0-9]/g, "");
+            const bId = String((bodyObj && bodyObj.owner_id) || "").replace(/[^0-9]/g, "");
+            return hdr === OWNER_TG_ID || bId === OWNER_TG_ID;
+          }
+
+          async function ensureD1Tables(db) {
+            await db.batch([
+              db.prepare("CREATE TABLE IF NOT EXISTS eryua_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)"),
+              db.prepare("INSERT OR IGNORE INTO eryua_config (key, value, updated_at) VALUES ('db_mode', 'auto', datetime('now'))"),
+              db.prepare("CREATE TABLE IF NOT EXISTS eryua_scores (row_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, display_name TEXT NOT NULL DEFAULT 'کاربر اریوآ', game_id TEXT NOT NULL DEFAULT 'overall', elo INTEGER NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, win_streak INTEGER NOT NULL DEFAULT 0, power_best INTEGER NOT NULL DEFAULT 0, wisdom_best INTEGER NOT NULL DEFAULT 0, read_chs INTEGER NOT NULL DEFAULT 0, total_score INTEGER NOT NULL DEFAULT 0, fav_fighter TEXT NOT NULL DEFAULT '', paths_json TEXT NOT NULL DEFAULT '{}', needs_sync INTEGER NOT NULL DEFAULT 1, tombstone_ts INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)"),
+            ]);
+          }
+
+          function safeParseJson(str) {
+            try {
+              const o = typeof str === "string" ? JSON.parse(str) : str;
+              return (o && typeof o === "object") ? o : {};
+            } catch (_) {
+              return {};
+            }
+          }
+
+          function mergePathsJson(oldStr, newStr, isSupporter) {
+            const a = safeParseJson(oldStr);
+            const b = safeParseJson(newStr);
+            if (isSupporter) {
+              return JSON.stringify(b).slice(0, 1020);
+            }
+            const out = Object.assign({}, a, b);
+            if (a._r != null || b._r != null) out._r = Math.max(Number(a._r || 0), Number(b._r || 0));
+            if (a._g != null || b._g != null) out._g = Math.max(Number(a._g || 0), Number(b._g || 0));
+            if (b._av) out._av = b._av;
+            for (const k of ["wisdom","power","luck","refinement","survival","agility","cultivation","deception"]) {
+              const pa = a[k], pb = b[k];
+              if (pa && pb && typeof pa === "object" && typeof pb === "object") {
+                out[k] = {
+                  b: Math.max(Number(pa.b || 0), Number(pb.b || 0)),
+                  w: Math.max(Number(pa.w || 0), Number(pb.w || 0)),
+                  m: Math.max(Number(pa.m || 0), Number(pb.m || 0)),
+                };
+              }
+            }
+            return JSON.stringify(out).slice(0, 1020);
           }
 
           export class EryuaLobby extends DurableObject {
@@ -151,17 +208,175 @@ jobs:
             async fetch(request, env) {
               if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
               const url = new URL(request.url);
-              if (url.pathname === "/health" || url.pathname === "/") {
-                return jsonRes({ ok: true, engine: "eryua-pvp-v1", ts: Date.now() });
+              const path = url.pathname;
+
+              if (path === "/health" || path === "/") {
+                let d1Ready = false;
+                let dbMode = "auto";
+                let pendingSync = 0;
+                if (env.DB) {
+                  try {
+                    await ensureD1Tables(env.DB);
+                    const cfg = await env.DB.prepare("SELECT value FROM eryua_config WHERE key = 'db_mode'").first();
+                    const pend = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM eryua_scores WHERE needs_sync = 1").first();
+                    d1Ready = true;
+                    dbMode = (cfg && cfg.value) || "auto";
+                    pendingSync = Number((pend && pend.cnt) || 0);
+                  } catch (_) {}
+                }
+                return jsonRes({ ok: true, engine: "eryua-pvp-v1", d1_ready: d1Ready, db_mode: dbMode, pending_sync: pendingSync, ts: Date.now() });
               }
-              if (url.pathname === "/create-room") {
+
+              if (path.startsWith("/db/")) {
+                if (!env.DB) {
+                  return jsonRes({ ok: false, error: "D1_NOT_BOUND" }, 503);
+                }
+                await ensureD1Tables(env.DB);
+
+                if (path === "/db/config" && request.method === "GET") {
+                  const cfg = await env.DB.prepare("SELECT value, updated_at FROM eryua_config WHERE key = 'db_mode'").first();
+                  const pend = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM eryua_scores WHERE needs_sync = 1").first();
+                  const tot = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM eryua_scores").first();
+                  return jsonRes({
+                    ok: true,
+                    db_mode: (cfg && cfg.value) || "auto",
+                    updated_at: (cfg && cfg.updated_at) || "",
+                    pending_sync: Number((pend && pend.cnt) || 0),
+                    total_rows: Number((tot && tot.cnt) || 0),
+                  });
+                }
+
+                if (path === "/db/config" && request.method === "POST") {
+                  const body = await request.json().catch(() => ({}));
+                  if (!isOwnerReq(request, body)) return jsonRes({ ok: false, error: "OWNER_ONLY" }, 403);
+                  const mode = String(body.db_mode || "").toLowerCase();
+                  if (!["auto", "appwrite", "d1"].includes(mode)) return jsonRes({ ok: false, error: "INVALID_MODE" }, 400);
+                  const now = new Date().toISOString();
+                  await env.DB.prepare("INSERT OR REPLACE INTO eryua_config (key, value, updated_at) VALUES ('db_mode', ?, ?)").bind(mode, now).run();
+                  return jsonRes({ ok: true, db_mode: mode, updated_at: now });
+                }
+
+                if (path === "/db/scores" && request.method === "GET") {
+                  const gameId = String(url.searchParams.get("game_id") || "overall");
+                  const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") || 50)));
+                  const res = await env.DB.prepare(
+                    "SELECT * FROM eryua_scores WHERE game_id = ? AND tombstone_ts = 0 ORDER BY total_score DESC LIMIT ?"
+                  ).bind(gameId, limit).all();
+                  const rows = (res.results || []).map(r => Object.assign({}, r, { $id: r.row_id }));
+                  return jsonRes({ ok: true, rows, source: "d1" });
+                }
+
+                if (path === "/db/upsert" && request.method === "POST") {
+                  const body = await request.json().catch(() => ({}));
+                  const d = body.data || body;
+                  const rowId = String(body.rowId || d.row_id || ("u_" + (d.user_id || ""))).slice(0, 64);
+                  if (!rowId || rowId === "u_") return jsonRes({ ok: false, error: "MISSING_ROW_ID" }, 400);
+                  const isSup = String(d.game_id || "overall") === "supporter";
+                  if (isSup && !isOwnerReq(request, body)) return jsonRes({ ok: false, error: "OWNER_ONLY_SUPPORTER" }, 403);
+
+                  const existing = await env.DB.prepare("SELECT * FROM eryua_scores WHERE row_id = ?").bind(rowId).first();
+                  const now = new Date().toISOString();
+                  const forceOverwrite = !!body.forceOverwrite && isOwnerReq(request, body);
+                  const tombstoneTs = Number(d.tombstone_ts || 0);
+
+                  let finalRow;
+                  if (!existing || forceOverwrite || isSup) {
+                    finalRow = {
+                      row_id: rowId,
+                      user_id: String(d.user_id || rowId).slice(0, 64),
+                      display_name: String(d.display_name || "کاربر اریوآ").slice(0, 120),
+                      game_id: String(d.game_id || "overall").slice(0, 32),
+                      elo: Math.round(Number(d.elo || 1000)),
+                      wins: Math.round(Number(d.wins || 0)),
+                      losses: Math.round(Number(d.losses || 0)),
+                      win_streak: Math.round(Number(d.win_streak || 0)),
+                      power_best: Math.round(Number(d.power_best || 0)),
+                      wisdom_best: Math.round(Number(d.wisdom_best || 0)),
+                      read_chs: Math.round(Number(d.read_chs || 0)),
+                      total_score: Math.round(Number(d.total_score || 0)),
+                      fav_fighter: String(d.fav_fighter || "").slice(0, 64),
+                      paths_json: String(d.paths_json || "{}").slice(0, 1020),
+                      needs_sync: body.needs_sync === 0 ? 0 : 1,
+                      tombstone_ts: tombstoneTs,
+                      updated_at: now,
+                    };
+                  } else {
+                    finalRow = {
+                      row_id: rowId,
+                      user_id: existing.user_id,
+                      display_name: String(d.display_name || existing.display_name).slice(0, 120),
+                      game_id: existing.game_id,
+                      elo: Math.max(Number(existing.elo || 1000), Math.round(Number(d.elo || 1000))),
+                      wins: Math.max(Number(existing.wins || 0), Math.round(Number(d.wins || 0))),
+                      losses: Math.max(Number(existing.losses || 0), Math.round(Number(d.losses || 0))),
+                      win_streak: Math.max(Number(existing.win_streak || 0), Math.round(Number(d.win_streak || 0))),
+                      power_best: Math.max(Number(existing.power_best || 0), Math.round(Number(d.power_best || 0))),
+                      wisdom_best: Math.max(Number(existing.wisdom_best || 0), Math.round(Number(d.wisdom_best || 0))),
+                      read_chs: Math.max(Number(existing.read_chs || 0), Math.round(Number(d.read_chs || 0))),
+                      total_score: Math.max(Number(existing.total_score || 0), Math.round(Number(d.total_score || 0))),
+                      fav_fighter: String(d.fav_fighter || existing.fav_fighter || "").slice(0, 64),
+                      paths_json: mergePathsJson(existing.paths_json, d.paths_json, false),
+                      needs_sync: 1,
+                      tombstone_ts: Math.max(Number(existing.tombstone_ts || 0), tombstoneTs),
+                      updated_at: now,
+                    };
+                  }
+
+                  await env.DB.prepare(
+                    "INSERT OR REPLACE INTO eryua_scores (row_id, user_id, display_name, game_id, elo, wins, losses, win_streak, power_best, wisdom_best, read_chs, total_score, fav_fighter, paths_json, needs_sync, tombstone_ts, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                  ).bind(
+                    finalRow.row_id, finalRow.user_id, finalRow.display_name, finalRow.game_id,
+                    finalRow.elo, finalRow.wins, finalRow.losses, finalRow.win_streak,
+                    finalRow.power_best, finalRow.wisdom_best, finalRow.read_chs, finalRow.total_score,
+                    finalRow.fav_fighter, finalRow.paths_json, finalRow.needs_sync, finalRow.tombstone_ts, finalRow.updated_at
+                  ).run();
+                  return jsonRes({ ok: true, row: finalRow });
+                }
+
+                if (path === "/db/sync-pending" && request.method === "GET") {
+                  if (!isOwnerReq(request, null)) return jsonRes({ ok: false, error: "OWNER_ONLY" }, 403);
+                  const res = await env.DB.prepare("SELECT * FROM eryua_scores WHERE needs_sync = 1 LIMIT 200").all();
+                  return jsonRes({ ok: true, rows: res.results || [] });
+                }
+
+                if (path === "/db/mark-synced" && request.method === "POST") {
+                  const body = await request.json().catch(() => ({}));
+                  if (!isOwnerReq(request, body)) return jsonRes({ ok: false, error: "OWNER_ONLY" }, 403);
+                  const ids = Array.isArray(body.row_ids) ? body.row_ids.slice(0, 200) : [];
+                  if (ids.length) {
+                    const stmts = ids.map(id => env.DB.prepare("UPDATE eryua_scores SET needs_sync = 0 WHERE row_id = ?").bind(String(id)));
+                    await env.DB.batch(stmts);
+                  }
+                  return jsonRes({ ok: true, cleared: ids.length });
+                }
+
+                if (path === "/db/export" && request.method === "GET") {
+                  const tok = String(request.headers.get("X-Backup-Token") || url.searchParams.get("token") || "");
+                  const envTok = String(env.BACKUP_TOKEN || "");
+                  const authorized = isOwnerReq(request, null) || (envTok && tok && tok === envTok);
+                  if (!authorized) return jsonRes({ ok: false, error: "UNAUTHORIZED" }, 401);
+                  const cfg = await env.DB.prepare("SELECT * FROM eryua_config").all();
+                  const scores = await env.DB.prepare("SELECT * FROM eryua_scores").all();
+                  return jsonRes({
+                    ok: true,
+                    exported_at: new Date().toISOString(),
+                    source: "cloudflare_d1",
+                    config: cfg.results || [],
+                    scores: scores.results || [],
+                  });
+                }
+
+                return jsonRes({ ok: false, error: "UNKNOWN_DB_ROUTE" }, 404);
+              }
+
+              if (path === "/create-room") {
                 return jsonRes({ ok: true, roomCode: makeCode() });
               }
-              if (url.pathname === "/match") {
+              if (path === "/match") {
                 const stub = env.LOBBY.get(env.LOBBY.idFromName("global-lobby"));
                 return stub.fetch(request);
               }
-              const m = url.pathname.match(/^\/room\/([A-Za-z0-9_-]{4,24})$/);
+              const m = path.match(/^\/room\/([A-Za-z0-9_-]{4,24})$/);
               if (m) {
                 const code = m[1].toUpperCase();
                 const stub = env.ROOM.get(env.ROOM.idFromName(code));
@@ -173,4 +388,3 @@ jobs:
           JSEOF
 
           npx --yes wrangler@latest deploy
-          
