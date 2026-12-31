@@ -2,27 +2,6 @@
   "version": 2,
   "hubId": "eryua-games-1",
   "updatedAt": "2026-12-31",
-  "games": [
-    {
-      "id": "custom-cross-novel-duel",
-      "title": "دوئل کراس‌اور اختصاصی (ساخته‌شده در چت دیگر)",
-      "category": "duel",
-      "novels": [
-        "ارباب رازها",
-        "دیدگاه خواننده دانای کل",
-        "شدو اسلیو",
-        "جنون مقدس"
-      ],
-      "multiplayer": "pvp",
-      "status": "coming_soon",
-      "url": "https://norahciz.github.io/eryua-games-1/games/custom-cross-novel-duel/index.html",
-      "cover": "",
-      "xpReward": 45,
-      "rankCategory": "power",
-      "badge": "آماده قرارگیری",
-      "description": "فایل index.html بازی خودت را در پوشه games/custom-cross-novel-duel/ قرار بده و status را به live تغییر بده تا به صورت خودکار در تب مینی‌گیم اریوآ نمایش داده شود."
-    }
-  ],
   "categories": [
     "duel",
     "wisdom",
@@ -33,5 +12,6 @@
     "agility",
     "cultivation",
     "deception"
-  ]
+  ],
+  "games": []
 }
