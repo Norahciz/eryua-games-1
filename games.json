@@ -16,31 +16,14 @@
   "games": [
     {
       "id": "eryua-crossover-duel",
-      "slug": "eryua-crossover-duel",
       "title": "دوئل کراس‌اور اریوآ",
-      "name": "دوئل کراس‌اور اریوآ",
-      "subtitle": "مبارزه ۱۲ مفصلی با ۸ شخصیت",
-      "desc": "مبارزه ۱۲ مفصلی با ۸ شخصیت محبوب رمان‌ها و ۱۲ افکت صوتی کامل",
-      "description": "مبارزه ۱۲ مفصلی با ۸ شخصیت محبوب رمان‌ها و ۱۲ افکت صوتی کامل",
       "category": "power",
-      "cat": "power",
-      "path": "power",
-      "xpPath": "power",
       "categoryLabel": "قدرت",
       "icon": "⚔️",
-      "emoji": "⚔️",
+      "desc": "مبارزه ۱۲ مفصلی با ۸ شخصیت محبوب رمان‌ها، افکت صوتی کامل و حالت آنلاین PvP + AI پلکانی",
       "url": "https://norahciz.github.io/eryua-games-1/eryua-crossover-duel/eryua-crossover-duel.html",
-      "playUrl": "https://norahciz.github.io/eryua-games-1/eryua-crossover-duel/eryua-crossover-duel.html",
-      "href": "https://norahciz.github.io/eryua-games-1/eryua-crossover-duel/eryua-crossover-duel.html",
-      "entry": "eryua-crossover-duel/eryua-crossover-duel.html",
-      "file": "eryua-crossover-duel/eryua-crossover-duel.html",
-      "status": "live",
-      "enabled": true,
-      "published": true,
-      "active": true,
-      "hidden": false,
       "pvp": true,
-      "xpReward": 45
+      "active": true
     }
   ]
 }

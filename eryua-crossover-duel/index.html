@@ -109,6 +109,23 @@
   .stat-box span{font-size:10.5px;color:var(--muted);display:block}
   .stat-box strong{font-size:16px;color:#fff}
   .hidden{display:none!important}
+
+  /* V15 Online PvP & Progressive Anti-Farm AI Styles */
+  .mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:9px}
+  .mode-tab{padding:9px 8px;border-radius:11px;border:1.5px solid var(--border);background:var(--panel2);color:var(--muted);font-size:11.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:.16s}
+  .mode-tab.active-pvp{border-color:#e11d48;background:linear-gradient(135deg,rgba(225,29,72,.22),rgba(245,158,11,.14));color:#fff;box-shadow:0 0 14px rgba(225,29,72,.22)}
+  .mode-tab.active-ai{border-color:#38bdf8;background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(99,102,241,.14));color:#e0f2fe;box-shadow:0 0 14px rgba(56,189,248,.18)}
+  .pvp-panel,.ai-panel{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:9px;display:flex;flex-direction:column;gap:7px}
+  .pvp-row{display:flex;gap:6px;align-items:center}
+  .pvp-input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:#0c0f1a;color:#fff;font-size:12px;font-weight:800;text-align:center;letter-spacing:2px;text-transform:uppercase}
+  .pvp-mini-btn{padding:8px 11px;border-radius:9px;border:1px solid rgba(245,185,66,.4);background:rgba(245,185,66,.14);color:#fde68a;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .pvp-mini-btn.danger{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.16);color:#fecaca}
+  .pvp-status{font-size:11px;color:#cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,.65);border:1px dashed rgba(255,255,255,.14)}
+  .ai-tier-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px}
+  .ai-tier-pill{padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:900;background:linear-gradient(135deg,rgba(245,158,11,.22),rgba(225,29,72,.22));border:1px solid rgba(245,185,66,.45);color:#fde68a}
+  .net-badge{font-size:9.5px;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.4);font-weight:800}
+  .net-badge.is-ai{background:rgba(56,189,248,.16);color:#7dd3fc;border-color:rgba(56,189,248,.4)}
+
 </style>
 </head>
 <body>
@@ -118,7 +135,7 @@
       <div class="logo">ER</div>
       <div class="title-box">
         <h1>دوئل جهان‌های اریوآ</h1>
-        <span id="playerLabel">مبارز: مهمان • نسخه ۱۴.۳ • ریگ ۱۲ مفصلی کامل + هزارپای اره‌ای زنده چسبیده به دست فانگ یوآن</span>
+        <span id="playerLabel">مبارز: مهمان • نسخه ۱۵.۰ · آنلاین PvP + AI پلکانی • ریگ ۱۲ مفصلی کامل + هزارپای اره‌ای زنده چسبیده به دست فانگ یوآن</span>
       </div>
     </div>
     <div class="top-actions">
@@ -129,12 +146,39 @@
 
   <!-- SELECT SCREEN -->
   <div id="selectScreen" class="card">
+    <div class="mode-tabs">
+      <button type="button" class="mode-tab active-pvp" id="tabModePvp">⚔️ دوئل آنلاین (PvP)</button>
+      <button type="button" class="mode-tab" id="tabModeAi">🤖 مبارزه با AI</button>
+    </div>
+
+    <div id="pvpPanel" class="pvp-panel">
+      <div class="pvp-status">
+        <span id="pvpStatusText">🌐 آماده اتصال به سرور دوئل آنلاین</span>
+        <button type="button" class="pvp-mini-btn danger hidden" id="pvpCancelBtn">لغو</button>
+      </div>
+      <div class="pvp-row">
+        <button type="button" class="pvp-mini-btn" id="btnCreateRoom" style="flex:1">🏠 ساخت اتاق خصوصی</button>
+        <input type="text" class="pvp-input" id="roomCodeInput" maxlength="8" placeholder="کد اتاق" />
+        <button type="button" class="pvp-mini-btn" id="btnJoinRoom">ورود</button>
+      </div>
+    </div>
+
+    <div id="aiPanel" class="ai-panel hidden">
+      <div class="ai-tier-bar">
+        <span style="color:#cbd5e1;font-weight:700;">درجه سختی پلکانی (ضد فارم):</span>
+        <span class="ai-tier-pill" id="aiTierPill">سطح ۱ · تازه‌کار</span>
+      </div>
+      <div style="font-size:10.5px;color:var(--muted);line-height:1.55;" id="aiTierDesc">
+        بعد از هر پیروزی برابر هوش مصنوعی، سطح واکنش، پری و کومبوی AI بالاتر می‌رود و با باخت عمدی ریست نمی‌شود.
+      </div>
+    </div>
+
     <div class="section-head">
-      <h2>انتخاب مبارز (زانو، کمر و دست کاملاً متحرک)</h2>
-      <span class="badge" id="pickStageBadge">گام ۱: مبارز خودت</span>
+      <h2>انتخاب مبارز</h2>
+      <span class="badge" id="pickStageBadge">مبارز خودت را انتخاب کن</span>
     </div>
     <div class="roster-grid" id="rosterGrid"></div>
-    <button class="primary-btn" id="startDuelBtn">شروع دوئل گیم‌پد ⚔️</button>
+    <button class="primary-btn" id="startDuelBtn">🔍 جستجوی رقیب آنلاین ⚔️</button>
   </div>
 
   <!-- BATTLE SCREEN -->
@@ -150,7 +194,7 @@
       </div>
       <div class="timer-box">
         <div class="timer-num" id="timerNum">۹۰</div>
-        <div class="timer-lbl">ثانیه</div>
+        <div class="timer-lbl" id="battleModeLabel">ثانیه</div>
       </div>
       <div class="fighter-hud">
         <div class="hud-top">
@@ -234,7 +278,7 @@ const ROSTER = [
     hp: 108, atk: 12, spd: 1.06
   },
   {
-    id: "sunny", name: "سانی (بی‌نور)", novel: "شدو اسلیو", weaponName: "اوداچی سایه",
+    id: "sunny", name: "سانی", novel: "شدو اسلیو", weaponName: "اوداچی سایه",
     unarmed: false, flipWeaponX: true, weaponOffset: 90, bladeLen: 158, handColor: "#1f1c2c",
     accent: "#a855f7", secondary: "#c084fc", bloodMain: "#881337", bloodSpecial: "#1e1b2e",
     shieldType: "shadow_weave", specialName: "گام سایه", ultName: "تجلی سایه",
@@ -262,7 +306,7 @@ const ROSTER = [
     hp: 98, atk: 13, spd: 1.16
   },
   {
-    id: "audrey_hall", name: "آدری هال (عدالت)", novel: "ارباب رازها", weaponName: "شمشیر عدالت (نگین دروغ)",
+    id: "audrey_hall", name: "آدری هال", novel: "ارباب رازها", weaponName: "شمشیر عدالت (نگین دروغ)",
     gender: "f", unarmed: false, flipWeaponX: false, weaponOffset: 90, bladeLen: 144, handColor: "#f3dfd1",
     accent: "#10b981", secondary: "#f5b942", bloodMain: "#9f1239", bloodSpecial: "#f5b942",
     shieldType: "mind_halo", specialName: "طوفان ذهن", ultName: "نفس اژدهای ذهن",
@@ -276,7 +320,7 @@ const ROSTER = [
     hp: 96, atk: 13, spd: 1.18
   },
   {
-    id: "nephis", name: "نفیس (ستاره تغییر)", novel: "شدو اسلیو", weaponName: "شمشیر شعله روح",
+    id: "nephis", name: "نفیس", novel: "شدو اسلیو", weaponName: "شمشیر شعله روح",
     gender: "f", unarmed: false, flipWeaponX: false, weaponOffset: 90, bladeLen: 136, handColor: "#e2e8f0",
     accent: "#f8fafc", secondary: "#f5b942", bloodMain: "#9f1239", bloodSpecial: "#fef08a",
     shieldType: "soul_flame", specialName: "تاخت شعله سفید", ultName: "سوپرنوای شعله روح",
@@ -290,7 +334,7 @@ function getPlayerInfo() {
   return { uid: qs.get("uid") || (tg ? String(tg.id) : "guest"), name: qs.get("name") || (tg ? (tg.first_name || "مبارز") : "مهمان") };
 }
 const PLAYER = getPlayerInfo();
-document.getElementById("playerLabel").textContent = "مبارز: " + PLAYER.name + " • نسخه ۱۴.۳ • ریگ ۱۲ مفصلی کامل + هزارپای اره‌ای زنده چسبیده به دست فانگ یوآن";
+document.getElementById("playerLabel").textContent = "مبارز: " + PLAYER.name + " • نسخه ۱۵.۰ · آنلاین PvP + AI پلکانی • ریگ ۱۲ مفصلی کامل + هزارپای اره‌ای زنده چسبیده به دست فانگ یوآن";
 
 let sfxEnabled = true;
 function playSfx(name) {
@@ -788,18 +832,49 @@ function triggerKO(winner, loser, fatalCleave) {
   setTimeout(() => finishMatch(winner === f1), 1500);
 }
 
-function finishMatch(playerWon) {
+function finishMatch(playerWon, customNote) {
   if (!gameRunning) return;
   gameRunning = false;
+  const isPvp = (window._duelMode === "pvp");
   const hpBonus = Math.round((f1.hp / f1.maxHp) * 500);
-  const score = playerWon ? 1150 + hpBonus + Math.round(matchTimer * 6) : 340 + Math.round((1 - f2.hp / f2.maxHp) * 350);
-  const xp = playerWon ? 55 + Math.round(hpBonus / 25) : 20;
-  document.getElementById("endTitle").textContent = playerWon ? "پیروزی خونین در میدان!" : "شکست در دوئل";
-  document.getElementById("endDesc").textContent = playerWon ? `${f1.cfg.name} با مهارت کامل بر ${f2.cfg.name} غلبه کرد.` : `${f2.cfg.name} پیروز شد؛ دوباره وارد میدان شو!`;
+  let score = playerWon ? 1150 + hpBonus + Math.round(matchTimer * 6) : 340 + Math.round((1 - f2.hp / f2.maxHp) * 350);
+  let xp = playerWon ? 55 + Math.round(hpBonus / 25) : 20;
+  let extraNote = customNote || "";
+
+  if (isPvp) {
+    if (playerWon) { score = Math.round(score * 1.25); xp = Math.round(xp * 1.3); }
+    try { if (window._pvpSend) window._pvpSend({ type: "match_end", winner: playerWon ? "sender" : "peer" }); } catch (_) {}
+  } else {
+    // Progressive Anti-Farm AI: every win permanently levels up AI tier (1..10)
+    if (playerWon && typeof window._bumpAiTierOnWin === "function") {
+      const nextT = window._bumpAiTierOnWin();
+      extraNote = ` ⚡ سطح هوش مصنوعی به ${toFa(nextT)} ارتقا یافت!`;
+    }
+    // Gentle anti-farm XP cap on repeated AI matches
+    const aiMatchesToday = Number(window._incAiDailyCount ? window._incAiDailyCount() : 1);
+    if (aiMatchesToday > 8) xp = Math.max(8, Math.round(xp * 0.45));
+  }
+
+  document.getElementById("endTitle").textContent = playerWon ? (isPvp ? "🏆 پیروزی در دوئل آنلاین!" : "پیروزی خونین در میدان!") : "شکست در دوئل";
+  document.getElementById("endDesc").textContent = (playerWon
+    ? `${f1.cfg.name} با مهارت کامل بر ${f2.cfg.name} غلبه کرد.`
+    : `${f2.cfg.name} پیروز شد؛ دوباره وارد میدان شو!`) + extraNote;
   document.getElementById("endScore").textContent = toFa(score);
   document.getElementById("endXp").textContent = "+" + toFa(xp);
   document.getElementById("endModal").classList.add("show");
-  try { window.parent.postMessage({ type: "ERYUA_GAME_XP", gameId: CONFIG.gameId, category: CONFIG.category, xp, score }, "*"); } catch (_) {}
+  try {
+    window.parent.postMessage({
+      type: "ERYUA_GAME_XP",
+      gameId: CONFIG.gameId,
+      category: CONFIG.category,
+      mode: isPvp ? "pvp" : "ai",
+      isPvp,
+      won: !!playerWon,
+      aiTier: Number(window._aiTier || 1),
+      xp,
+      score
+    }, "*");
+  } catch (_) {}
 }
 
 function fireSignatureSpecial(f, opp) {
@@ -912,22 +987,68 @@ function updateFighter(f, opp, dt) {
   const airborne = f.y < GROUND_Y - 4;
 
   // Movement (AI vs Player 8-Button Gamepad)
-  if (f.isAI) {
+  if (f.isRemote) {
+    // Live Online PvP Opponent driven by WebSocket inputs + smooth position sync
+    const ri = window._pvpRemoteInput || { left: false, right: false, crouch: false };
+    const rDir = (ri.right ? 1 : 0) - (ri.left ? 1 : 0);
+    if (airborne) {
+      if (rDir !== 0) f.vx = lerp(f.vx, rDir * 215 * f.cfg.spd, Math.min(1, dt * 8));
+    } else if (["idle","walk_fwd","walk_back","crouch"].includes(f.state)) {
+      if (ri.crouch) { f.vx = lerp(f.vx, 0, Math.min(1, dt * 15)); f.state = "crouch"; }
+      else if (rDir !== 0) {
+        const isFwd = rDir === f.facing;
+        f.vx = lerp(f.vx, rDir * (isFwd ? 210 : 165) * f.cfg.spd, Math.min(1, dt * 12));
+        f.state = isFwd ? "walk_fwd" : "walk_back";
+      } else {
+        f.vx = lerp(f.vx, 0, Math.min(1, dt * 15));
+        f.state = "idle";
+      }
+    }
+    if (typeof window._pvpTargetX === "number" && Math.abs(window._pvpTargetX - f.x) > 10) {
+      f.x = lerp(f.x, window._pvpTargetX, Math.min(1, dt * 10));
+    }
+  } else if (f.isAI) {
+    // Progressive Anti-Farm AI (Tier 1..10: gets sharper after every player win)
+    const tier = Math.max(1, Math.min(10, Number(window._aiTier || 1)));
+    const tNorm = (tier - 1) / 9; // 0.0 -> 1.0
     f.aiCooldown -= dt;
     const dist = Math.abs(opp.x - f.x);
+    const spdMul = 1.0 + tNorm * 0.24;
     if (!airborne && ["idle","walk_fwd","walk_back"].includes(f.state)) {
-      if (dist > 138) { f.vx = lerp(f.vx, f.facing*165*f.cfg.spd, Math.min(1, dt*10)); f.state = "walk_fwd"; }
-      else if (dist < 82) { f.vx = lerp(f.vx, -f.facing*115*f.cfg.spd, Math.min(1, dt*10)); f.state = "walk_back"; }
-      else { f.vx = lerp(f.vx, 0, Math.min(1, dt*12)); f.state = "idle"; }
+      const idealClose = 136 - tNorm * 14;
+      const idealMin = 78 + tNorm * 8;
+      if (dist > idealClose) { f.vx = lerp(f.vx, f.facing * 172 * f.cfg.spd * spdMul, Math.min(1, dt * (10 + tNorm * 6))); f.state = "walk_fwd"; }
+      else if (dist < idealMin) { f.vx = lerp(f.vx, -f.facing * 120 * f.cfg.spd * spdMul, Math.min(1, dt * 11)); f.state = "walk_back"; }
+      else { f.vx = lerp(f.vx, 0, Math.min(1, dt * 13)); f.state = "idle"; }
       if (f.aiCooldown <= 0) {
         const r = Math.random();
-        if (opp.state.startsWith("attack") && dist < 150 && r < 0.36) { triggerParry(f); f.aiCooldown = 0.65; }
-        else if (f.energy >= 100 && dist < 290 && r < 0.55) { triggerUltimate(f); f.aiCooldown = 1.25; }
-        else if (f.energy >= 30 && dist < 270 && r < 0.32) { triggerSpecial(f, opp); f.aiCooldown = 0.9; }
-        else if (dist < 148 && r < 0.58) { triggerAttack(f); f.aiCooldown = 0.42 + Math.random()*0.3; }
-        else if (dist < 142 && r < 0.78) { triggerKick(f); f.aiCooldown = 0.52; }
-        else if (dist < 175 && r < 0.90) { triggerJump(f); f.vx = f.facing*180; f.aiCooldown = 0.7; }
-        else f.aiCooldown = 0.35;
+        const parryChance = 0.24 + tNorm * 0.54;      // 24% -> 78%
+        const ultChance   = 0.45 + tNorm * 0.45;      // 45% -> 90%
+        const spcChance   = 0.28 + tNorm * 0.42;      // 28% -> 70%
+        const atkChance   = 0.54 + tNorm * 0.28;      // 54% -> 82%
+        const cdScale     = 1.0 - tNorm * 0.58;       // 1.0x -> 0.42x faster decisions
+        const oppThreat   = opp.state.startsWith("attack") || opp.state === "kick" || opp.state === "special" || opp.state === "ultimate";
+        if (oppThreat && dist < 165 && r < parryChance) {
+          triggerParry(f);
+          f.aiCooldown = Math.max(0.20, 0.58 * cdScale);
+        } else if (f.energy >= 100 && dist < 300 && r < ultChance) {
+          triggerUltimate(f);
+          f.aiCooldown = Math.max(0.55, 1.15 * cdScale);
+        } else if (f.energy >= 30 && dist < 280 && r < spcChance) {
+          triggerSpecial(f, opp);
+          f.aiCooldown = Math.max(0.35, 0.85 * cdScale);
+        } else if (dist < 154 && r < atkChance) {
+          triggerAttack(f);
+          f.aiCooldown = Math.max(0.15, (0.38 + Math.random() * 0.24) * cdScale);
+        } else if (dist < 146 && r < 0.86) {
+          triggerKick(f);
+          f.aiCooldown = Math.max(0.18, 0.46 * cdScale);
+        } else if (dist < 185 && r < 0.94) {
+          triggerJump(f); f.vx = f.facing * (185 + tNorm * 45);
+          f.aiCooldown = Math.max(0.28, 0.62 * cdScale);
+        } else {
+          f.aiCooldown = Math.max(0.14, 0.30 * cdScale);
+        }
       }
     }
   } else {
@@ -1921,6 +2042,293 @@ window.addEventListener("keyup", (e) => {
   if (e.key === "ArrowRight" || e.key === "d") input.right = false;
   if (e.key === "ArrowDown" || e.key === "s") input.crouch = false;
 });
+
+// =========================================================================
+// V15.0 LIVE ONLINE PVP ENGINE (Cloudflare Durable Objects) + ANTI-FARM AI
+// =========================================================================
+(function initV15PvpAndAntiFarmAI() {
+  const AI_TIER_NAMES = [
+    "", "تازه‌کار", "جنگجو", "نبردآزموده", "استاد", "بزرگ‌استاد",
+    "قدیس شمشیر", "نیمه‌خدا", "امپراتور", "جاودانه", "کابوس الهی"
+  ];
+  const KEY_AI_TIER = "eryua_duel_ai_tier_v15";
+  const KEY_AI_DAY  = "eryua_duel_ai_day_v15";
+
+  window._duelMode = "pvp"; // "pvp" | "ai"
+  window._aiTier = Math.max(1, Math.min(10, parseInt(localStorage.getItem(KEY_AI_TIER) || "1", 10) || 1));
+  window._pvpRemoteInput = { left: false, right: false, crouch: false };
+  window._pvpTargetX = null;
+
+  let pvpHttpBase = "https://eryua-pvp-server.nnot.workers.dev";
+  let pvpWsBase   = "wss://eryua-pvp-server.nnot.workers.dev";
+  try {
+    const qp = new URLSearchParams(location.search).get("pvp");
+    if (qp && /^https?:\/\//i.test(qp)) {
+      pvpHttpBase = qp.replace(/\/+$/, "");
+      pvpWsBase = pvpHttpBase.replace(/^http/i, "ws");
+    }
+  } catch (_) {}
+  // Also try reading ./pvp-config.json asynchronously (non-blocking)
+  fetch("./pvp-config.json").then(r => r.ok ? r.json() : null).then(cfg => {
+    if (cfg && cfg.httpUrl) pvpHttpBase = String(cfg.httpUrl).replace(/\/+$/, "");
+    if (cfg && cfg.wsUrl) pvpWsBase = String(cfg.wsUrl).replace(/\/+$/, "");
+  }).catch(() => {});
+
+  window._bumpAiTierOnWin = function () {
+    window._aiTier = Math.min(10, Number(window._aiTier || 1) + 1);
+    try { localStorage.setItem(KEY_AI_TIER, String(window._aiTier)); } catch (_) {}
+    refreshAiBadge();
+    return window._aiTier;
+  };
+  window._incAiDailyCount = function () {
+    const today = new Date().toISOString().slice(0, 10);
+    let obj = { d: today, c: 0 };
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY_AI_DAY) || "{}");
+      if (parsed && parsed.d === today) obj = parsed;
+    } catch (_) {}
+    obj.c = (obj.c || 0) + 1;
+    try { localStorage.setItem(KEY_AI_DAY, JSON.stringify(obj)); } catch (_) {}
+    return obj.c;
+  };
+
+  function refreshAiBadge() {
+    const t = Math.max(1, Math.min(10, Number(window._aiTier || 1)));
+    const pill = document.getElementById("aiTierPill");
+    if (pill) pill.textContent = `سطح ${toFa(t)} · ${AI_TIER_NAMES[t] || "استاد"}`;
+  }
+  refreshAiBadge();
+
+  const tabPvp = document.getElementById("tabModePvp");
+  const tabAi  = document.getElementById("tabModeAi");
+  const pvpPanel = document.getElementById("pvpPanel");
+  const aiPanel  = document.getElementById("aiPanel");
+  const startBtn = document.getElementById("startDuelBtn");
+  const statusEl = document.getElementById("pvpStatusText");
+  const cancelBtn = document.getElementById("pvpCancelBtn");
+  const roomInput = document.getElementById("roomCodeInput");
+
+  let lobbyWs = null;
+  let roomWs  = null;
+  let pvpRole = "host";
+  let pvpOpponentName = "رقیب آنلاین";
+  let pvpPeerReady = false;
+  let pvpPeerFighter = null;
+  let pvpSyncTimer = null;
+
+  function setStatus(txt, showCancel) {
+    if (statusEl) statusEl.textContent = txt;
+    if (cancelBtn) cancelBtn.classList.toggle("hidden", !showCancel);
+  }
+
+  function closeSockets() {
+    if (pvpSyncTimer) { clearInterval(pvpSyncTimer); pvpSyncTimer = null; }
+    try { if (lobbyWs) { lobbyWs.onclose = null; lobbyWs.close(); } } catch (_) {}
+    try { if (roomWs) { roomWs.onclose = null; roomWs.close(); } } catch (_) {}
+    lobbyWs = null; roomWs = null;
+    pvpPeerReady = false; pvpPeerFighter = null;
+    window._pvpRemoteInput = { left: false, right: false, crouch: false };
+    window._pvpTargetX = null;
+  }
+
+  window._pvpSend = function (obj) {
+    try {
+      if (roomWs && roomWs.readyState === 1) roomWs.send(JSON.stringify(obj));
+    } catch (_) {}
+  };
+
+  function switchMode(mode) {
+    closeSockets();
+    window._duelMode = mode;
+    if (mode === "pvp") {
+      tabPvp.className = "mode-tab active-pvp";
+      tabAi.className = "mode-tab";
+      pvpPanel.classList.remove("hidden");
+      aiPanel.classList.add("hidden");
+      startBtn.textContent = "🔍 جستجوی رقیب آنلاین ⚔️";
+      setStatus("🌐 آماده اتصال به سرور دوئل آنلاین", false);
+    } else {
+      tabPvp.className = "mode-tab";
+      tabAi.className = "mode-tab active-ai";
+      pvpPanel.classList.add("hidden");
+      aiPanel.classList.remove("hidden");
+      refreshAiBadge();
+      startBtn.textContent = `🤖 شروع مبارزه با AI (سطح ${toFa(window._aiTier)}) ⚔️`;
+    }
+  }
+  tabPvp.onclick = () => switchMode("pvp");
+  tabAi.onclick = () => switchMode("ai");
+  cancelBtn.onclick = () => { closeSockets(); setStatus("❎ جستجو لغو شد.", false); };
+
+  function launchAiMatch() {
+    closeSockets();
+    window._duelMode = "ai";
+    document.getElementById("selectScreen").classList.add("hidden");
+    document.getElementById("battleScreen").classList.remove("hidden");
+    document.getElementById("endModal").classList.remove("show");
+    f1 = createFighter(p1Id, 205, 1, false);
+    f2 = createFighter(p2Id, 515, -1, true);
+    // Scale AI toughness slightly on higher tiers (anti-farm)
+    const tier = Math.max(1, Math.min(10, Number(window._aiTier || 1)));
+    if (tier > 1) {
+      const hpMul = 1 + (tier - 1) * 0.045;
+      const atkMul = 1 + (tier - 1) * 0.035;
+      f2.maxHp = Math.round(f2.maxHp * hpMul);
+      f2.hp = f2.maxHp;
+      f2.cfg = Object.assign({}, f2.cfg, { atk: Math.round(f2.cfg.atk * atkMul) });
+    }
+    const lbl = document.getElementById("battleModeLabel");
+    if (lbl) lbl.textContent = `AI سطح ${toFa(tier)}`;
+    matchTimer = 90; particles = []; bloodDrops = []; floorBlood = []; slashes = []; vfxList = []; ghosts = []; floatTexts = []; severedLimbs = [];
+    input.left = false; input.right = false; input.crouch = false; timeTint = 0; gameRunning = true; lastTs = performance.now();
+    updateHud(); requestAnimationFrame(gameLoop);
+  }
+
+  function launchOnlineMatch(enemyFighterId) {
+    document.getElementById("selectScreen").classList.add("hidden");
+    document.getElementById("battleScreen").classList.remove("hidden");
+    document.getElementById("endModal").classList.remove("show");
+    f1 = createFighter(p1Id, 205, 1, false);
+    f2 = createFighter(enemyFighterId || p2Id, 515, -1, false);
+    f2.isRemote = true;
+    const lbl = document.getElementById("battleModeLabel");
+    if (lbl) lbl.textContent = "PvP آنلاین";
+    matchTimer = 90; particles = []; bloodDrops = []; floorBlood = []; slashes = []; vfxList = []; ghosts = []; floatTexts = []; severedLimbs = [];
+    input.left = false; input.right = false; input.crouch = false;
+    window._pvpRemoteInput = { left: false, right: false, crouch: false };
+    window._pvpTargetX = 515;
+    timeTint = 0; gameRunning = true; lastTs = performance.now();
+    updateHud(); requestAnimationFrame(gameLoop);
+
+    // Stream lightweight local state 15Hz to opponent (mirrored across arena center X=360)
+    if (pvpSyncTimer) clearInterval(pvpSyncTimer);
+    pvpSyncTimer = setInterval(() => {
+      if (!gameRunning || !f1 || !roomWs || roomWs.readyState !== 1) return;
+      window._pvpSend({
+        type: "sync",
+        x: Math.round(720 - f1.x),
+        hp: Math.round(f1.hp),
+        en: Math.round(f1.energy),
+        in: { left: !!input.right, right: !!input.left, crouch: !!input.crouch }
+      });
+    }, 66);
+  }
+
+  function connectRoom(code, role, oppName) {
+    closeSockets();
+    pvpRole = role || "host";
+    pvpOpponentName = oppName || "رقیب آنلاین";
+    const cleanCode = String(code || "").replace(/[^A-Za-z0-9_-]/g, "").toUpperCase().slice(0, 12);
+    if (!cleanCode) return;
+    setStatus(`🔗 اتصال به اتاق ${cleanCode}...`, true);
+    const ws = new WebSocket(`${pvpWsBase}/room/${encodeURIComponent(cleanCode)}`);
+    roomWs = ws;
+    const myInfo = typeof getPlayerInfo === "function" ? getPlayerInfo() : { name: "بازیکن" };
+    ws.onopen = () => {
+      setStatus(`⏳ اتاق ${cleanCode} باز است — منتظر رقیب...`, true);
+      window._pvpSend({ type: "hello", fighterId: p1Id, name: myInfo.name || "بازیکن" });
+    };
+    ws.onmessage = (ev) => {
+      let msg = null;
+      try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      if (!msg || !msg.type) return;
+      if (msg.type === "hello") {
+        pvpPeerFighter = msg.fighterId || p2Id;
+        pvpOpponentName = msg.name || pvpOpponentName;
+        if (!pvpPeerReady) {
+          pvpPeerReady = true;
+          window._pvpSend({ type: "hello", fighterId: p1Id, name: myInfo.name || "بازیکن" });
+          setStatus(`⚔️ حریف پیدا شد: ${pvpOpponentName}`, false);
+          launchOnlineMatch(pvpPeerFighter);
+        }
+      } else if (msg.type === "sync" && gameRunning && f2) {
+        if (typeof msg.x === "number") window._pvpTargetX = msg.x;
+        if (msg.in) window._pvpRemoteInput = msg.in;
+        if (typeof msg.hp === "number" && msg.hp < f2.hp) f2.hp = Math.max(0, msg.hp);
+        if (typeof msg.en === "number") f2.energy = Math.max(0, Math.min(100, msg.en));
+      } else if (msg.type === "act" && gameRunning && f2) {
+        if (msg.act === "jump") triggerJump(f2);
+        else if (msg.act === "atk") triggerAttack(f2);
+        else if (msg.act === "kick") triggerKick(f2);
+        else if (msg.act === "spc") triggerSpecial(f2, f1);
+        else if (msg.act === "par") triggerParry(f2);
+        else if (msg.act === "ult") triggerUltimate(f2);
+      } else if (msg.type === "peer_left" && gameRunning) {
+        finishMatch(true, " (حریف آنلاین از نبرد خارج شد)");
+        closeSockets();
+      }
+    };
+    ws.onerror = () => {
+      setStatus("❌ خطا در اتصال به سرور PvP (می‌توانی با AI بازی کنی)", false);
+    };
+    ws.onclose = () => {
+      if (gameRunning && window._duelMode === "pvp") {
+        finishMatch(true, " (اتصال حریف قطع شد)");
+      }
+    };
+  }
+
+  function startMatchmaking() {
+    closeSockets();
+    const myInfo = typeof getPlayerInfo === "function" ? getPlayerInfo() : { name: "بازیکن" };
+    setStatus("🔍 در حال جستجوی رقیب آنلاین...", true);
+    const ws = new WebSocket(`${pvpWsBase}/match?game=duel&name=${encodeURIComponent(myInfo.name || "بازیکن")}`);
+    lobbyWs = ws;
+    ws.onmessage = (ev) => {
+      let msg = null;
+      try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      if (msg.type === "queued") {
+        setStatus("⏳ در صف دوئل آنلاین — منتظر پیوستن رقیب...", true);
+      } else if (msg.type === "matched" && msg.room) {
+        connectRoom(msg.room, msg.role, msg.opponent);
+      }
+    };
+    ws.onerror = () => {
+      setStatus("❌ سرور آنلاین در دسترس نبود؛ حالت AI را امتحان کن.", false);
+    };
+  }
+
+  document.getElementById("btnCreateRoom").onclick = () => {
+    const code = Math.random().toString(36).slice(2, 6).toUpperCase();
+    roomInput.value = code;
+    try { navigator.clipboard && navigator.clipboard.writeText(code); } catch (_) {}
+    connectRoom(code, "host", "دوست");
+    setStatus(`🏠 اتاق ${code} ساخته شد (کد را به دوستت بده)`, true);
+  };
+  document.getElementById("btnJoinRoom").onclick = () => {
+    const code = (roomInput.value || "").trim().toUpperCase();
+    if (!code) { setStatus("⚠️ اول کد اتاق را وارد کن.", false); return; }
+    connectRoom(code, "guest", "دوست");
+  };
+
+  startBtn.onclick = () => {
+    if (window._duelMode === "pvp") startMatchmaking();
+    else launchAiMatch();
+  };
+  document.getElementById("btnRematch").onclick = () => {
+    if (window._duelMode === "pvp") {
+      document.getElementById("endModal").classList.remove("show");
+      document.getElementById("battleScreen").classList.add("hidden");
+      document.getElementById("selectScreen").classList.remove("hidden");
+      startMatchmaking();
+    } else {
+      launchAiMatch();
+    }
+  };
+  const origGoSelect = goSelect;
+  window.goSelect = function () { closeSockets(); origGoSelect(); refreshAiBadge(); };
+  document.getElementById("btnBackSelect").onclick = window.goSelect;
+  document.getElementById("btnModalSelect").onclick = window.goSelect;
+
+  // Hook local action buttons to also broadcast to online PvP peer
+  [["btnJump","jump"],["btnAtk","atk"],["btnKick","kick"],["btnSpc","spc"],["btnPar","par"]].forEach(([id, act]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("pointerdown", () => { if (window._duelMode === "pvp" && gameRunning) window._pvpSend({ type: "act", act }); });
+  });
+  const btnUlt = document.getElementById("btnUlt");
+  if (btnUlt) btnUlt.addEventListener("click", () => { if (window._duelMode === "pvp" && gameRunning) window._pvpSend({ type: "act", act: "ult" }); });
+})();
+
 </script>
 </body>
 </html>
