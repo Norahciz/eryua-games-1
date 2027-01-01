@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>دوئل جهان‌های اریوآ — گیم‌پد ۸ دکمه و انیمیشن ۱۲ مفصل</title>
+<title>دوئل کراس‌اور اریوآ — گیم‌پد ۸ دکمه و انیمیشن ۱۲ مفصل</title>
 <style>
   :root{
     --bg:#07080e; --panel:#111421; --panel2:#181c2e; --border:rgba(255,255,255,.1);
@@ -134,7 +134,7 @@
     <div class="brand">
       <div class="logo">ER</div>
       <div class="title-box">
-        <h1>دوئل جهان‌های اریوآ</h1>
+        <h1>دوئل کراس‌اور اریوآ</h1>
         <span id="playerLabel">مبارز: مهمان • نسخه ۱۵.۰ · آنلاین PvP + AI پلکانی • ریگ ۱۲ مفصلی کامل + هزارپای اره‌ای زنده چسبیده به دست فانگ یوآن</span>
       </div>
     </div>
@@ -2214,6 +2214,17 @@ window.addEventListener("keyup", (e) => {
     }, 66);
   }
 
+  let pvpHelloTimer = null;
+  let pvpQueueTimer = null;
+  let pvpWaitHintTimer = null;
+  const origCloseSockets = closeSockets;
+  closeSockets = function () {
+    if (pvpHelloTimer) { clearInterval(pvpHelloTimer); pvpHelloTimer = null; }
+    if (pvpQueueTimer) { clearInterval(pvpQueueTimer); pvpQueueTimer = null; }
+    if (pvpWaitHintTimer) { clearTimeout(pvpWaitHintTimer); pvpWaitHintTimer = null; }
+    origCloseSockets();
+  };
+
   function connectRoom(code, role, oppName) {
     closeSockets();
     pvpRole = role || "host";
@@ -2224,9 +2235,15 @@ window.addEventListener("keyup", (e) => {
     const ws = new WebSocket(`${pvpWsBase}/room/${encodeURIComponent(cleanCode)}`);
     roomWs = ws;
     const myInfo = typeof getPlayerInfo === "function" ? getPlayerInfo() : { name: "بازیکن" };
+    const sendHello = () => {
+      if (roomWs === ws && ws.readyState === 1 && !pvpPeerReady) {
+        window._pvpSend({ type: "hello", fighterId: p1Id, name: myInfo.name || "بازیکن" });
+      }
+    };
     ws.onopen = () => {
       setStatus(`⏳ اتاق ${cleanCode} باز است — منتظر رقیب...`, true);
-      window._pvpSend({ type: "hello", fighterId: p1Id, name: myInfo.name || "بازیکن" });
+      sendHello();
+      pvpHelloTimer = setInterval(sendHello, 1200);
     };
     ws.onmessage = (ev) => {
       let msg = null;
@@ -2237,6 +2254,7 @@ window.addEventListener("keyup", (e) => {
         pvpOpponentName = msg.name || pvpOpponentName;
         if (!pvpPeerReady) {
           pvpPeerReady = true;
+          if (pvpHelloTimer) { clearInterval(pvpHelloTimer); pvpHelloTimer = null; }
           window._pvpSend({ type: "hello", fighterId: p1Id, name: myInfo.name || "بازیکن" });
           setStatus(`⚔️ حریف پیدا شد: ${pvpOpponentName}`, false);
           launchOnlineMatch(pvpPeerFighter);
@@ -2271,20 +2289,61 @@ window.addEventListener("keyup", (e) => {
   function startMatchmaking() {
     closeSockets();
     const myInfo = typeof getPlayerInfo === "function" ? getPlayerInfo() : { name: "بازیکن" };
-    setStatus("🔍 در حال جستجوی رقیب آنلاین...", true);
-    const ws = new WebSocket(`${pvpWsBase}/match?game=duel&name=${encodeURIComponent(myInfo.name || "بازیکن")}`);
+    const myName = myInfo.name || "بازیکن";
+    const myQueueId = "Q" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+    let paired = false;
+    setStatus("🔍 در حال اتصال به صف دوئل آنلاین...", true);
+    const ws = new WebSocket(`${pvpWsBase}/room/QUICK_DUEL_QUEUE`);
     lobbyWs = ws;
-    ws.onmessage = (ev) => {
-      let msg = null;
-      try { msg = JSON.parse(ev.data); } catch (_) { return; }
-      if (msg.type === "queued") {
-        setStatus("⏳ در صف دوئل آنلاین — منتظر پیوستن رقیب...", true);
-      } else if (msg.type === "matched" && msg.room) {
-        connectRoom(msg.room, msg.role, msg.opponent);
+
+    const sendSeek = () => {
+      if (!paired && lobbyWs === ws && ws.readyState === 1) {
+        try { ws.send(JSON.stringify({ type: "seek", id: myQueueId, name: myName })); } catch (_) {}
       }
     };
+
+    ws.onopen = () => {
+      setStatus("⏳ در صف دوئل آنلاین — منتظر پیوستن رقیب...", true);
+      sendSeek();
+      pvpQueueTimer = setInterval(sendSeek, 1200);
+      pvpWaitHintTimer = setTimeout(() => {
+        if (!paired && lobbyWs === ws) {
+          setStatus("⏳ هنوز رقیب آنلاین پیدا نشد (در صف هستی — یا حالت AI را بزن)", true);
+        }
+      }, 12000);
+    };
+
+    ws.onmessage = (ev) => {
+      if (paired) return;
+      let msg = null;
+      try { msg = JSON.parse(ev.data); } catch (_) { return; }
+      if (!msg || !msg.type) return;
+
+      if (msg.type === "seek" && msg.id && msg.id !== myQueueId) {
+        // Deterministic leader picks a fresh private room code and invites the peer
+        if (myQueueId < msg.id) {
+          paired = true;
+          const roomCode = "QM" + Math.random().toString(36).slice(2, 6).toUpperCase();
+          const payload = JSON.stringify({ type: "pair", to: msg.id, from: myQueueId, room: roomCode, name: myName });
+          try { ws.send(payload); } catch (_) {}
+          setTimeout(() => {
+            try { if (ws.readyState === 1) ws.send(payload); } catch (_) {}
+          }, 120);
+          setTimeout(() => {
+            connectRoom(roomCode, "host", msg.name || "رقیب آنلاین");
+          }, 220);
+        } else {
+          // Ping back immediately so leader sees us right away
+          sendSeek();
+        }
+      } else if (msg.type === "pair" && msg.to === myQueueId && msg.room) {
+        paired = true;
+        connectRoom(msg.room, "guest", msg.name || "رقیب آنلاین");
+      }
+    };
+
     ws.onerror = () => {
-      setStatus("❌ سرور آنلاین در دسترس نبود؛ حالت AI را امتحان کن.", false);
+      if (!paired) setStatus("❌ سرور آنلاین در دسترس نبود؛ حالت AI را امتحان کن.", false);
     };
   }
 
